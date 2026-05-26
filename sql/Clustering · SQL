@@ -1,0 +1,153 @@
+-- ═══════════════════════════════════════════════════════════════
+--  HOSTELLA — K-MEANS CLUSTERING ALGORITHM
+--  Location: hostella-final/sql/clustering.sql
+--
+--  This file implements K-Means clustering for personality
+--  archetype assignment. Students are grouped into 1 of 4
+--  clusters based on their personality questionnaire responses.
+-- ═══════════════════════════════════════════════════════════════
+
+
+-- ───────────────────────────────────────────────────────────────
+--  PART 1: Convert personality tags to 5-dimensional vector
+--  Dimensions: [tidiness, sleep, sociability, focus, noise_tolerance]
+--  Scale: 1-5, where 3 is neutral
+-- ───────────────────────────────────────────────────────────────
+
+create or replace function tags_to_vector(tags text[])
+returns numeric[]
+language plpgsql
+immutable
+as $$
+declare
+  v numeric[] := array[3.0, 3.0, 3.0, 3.0, 3.0];  -- neutral baseline
+begin
+  if tags is null then return v; end if;
+
+  -- Dimension 1: Tidiness (1=messy → 5=tidy)
+  if 'Tidy' = any(tags)        then v[1] := 5; end if;
+  if 'Organized' = any(tags)   then v[1] := 5; end if;
+  if 'Organised' = any(tags)   then v[1] := 5; end if;
+
+  -- Dimension 2: Sleep schedule (1=night owl → 5=early bird)
+  if 'Night Owl' = any(tags)   then v[2] := 1; end if;
+  if 'Early Bird' = any(tags)  then v[2] := 5; end if;
+  if 'Early Riser' = any(tags) then v[2] := 5; end if;
+
+  -- Dimension 3: Sociability (1=introvert → 5=social)
+  if 'Social' = any(tags)           then v[3] := 5; end if;
+  if 'Social Butterfly' = any(tags) then v[3] := 5; end if;
+  if 'Introverted' = any(tags)      then v[3] := 1; end if;
+  if 'Quiet' = any(tags)            then v[3] := 2; end if;
+  if 'Chill' = any(tags) and v[3] = 3 then v[3] := 4; end if;
+
+  -- Dimension 4: Focus (1=relaxed → 5=focused)
+  if 'Focused' = any(tags)       then v[4] := 5; end if;
+  if 'Quiet Studier' = any(tags) then v[4] := 5; end if;
+  if 'Group Studier' = any(tags) then v[4] := 4; end if;
+  if 'Chill' = any(tags) and v[4] = 3 then v[4] := 2; end if;
+
+  -- Dimension 5: Noise tolerance (1=quiet → 5=lively)
+  if 'Quiet' = any(tags)            then v[5] := 1; end if;
+  if 'Calm' = any(tags)             then v[5] := 2; end if;
+  if 'Active' = any(tags)           then v[5] := 5; end if;
+  if 'Active Lifestyle' = any(tags) then v[5] := 5; end if;
+  if 'Social' = any(tags) and v[5] = 3 then v[5] := 4; end if;
+
+  return v;
+end;
+$$;
+
+
+-- ───────────────────────────────────────────────────────────────
+--  PART 2: K-Means cluster assignment
+--  Uses 4 predefined centroids — one per personality archetype
+--  Returns the cluster_id (1-4) with minimum Euclidean distance
+-- ───────────────────────────────────────────────────────────────
+
+create or replace function assign_cluster(v numeric[])
+returns int
+language plpgsql
+immutable
+as $$
+declare
+  -- ─── The 4 cluster centroids (personality archetypes) ───
+  centroids numeric[][] := array[
+    -- Cluster 1: STUDIOUS QUIET
+    -- Tidy + Early Bird + Introvert + Focused + Quiet
+    array[5.0, 5.0, 2.0, 5.0, 1.0],
+
+    -- Cluster 2: SOCIAL ACTIVE
+    -- Moderate + Balanced sleep + Extrovert + Casual focus + Lively
+    array[3.0, 3.0, 5.0, 3.0, 5.0],
+
+    -- Cluster 3: CHILL EASYGOING
+    -- Balanced across all dimensions
+    array[3.0, 3.0, 4.0, 2.0, 3.0],
+
+    -- Cluster 4: NIGHT OWL
+    -- Late sleeper + Social + Active
+    array[3.0, 1.0, 4.0, 3.0, 4.0]
+  ];
+
+  min_dist numeric := 999999;
+  best_cluster int := 3;  -- default to Chill if no closer cluster
+  dist numeric;
+  i int;
+  j int;
+begin
+  -- ─── Loop through all 4 centroids ───
+  for i in 1..4 loop
+    dist := 0;
+
+    -- ─── Calculate Euclidean distance across all 5 dimensions ───
+    -- Formula: √[ Σ(v[j] - centroid[i][j])² ]
+    for j in 1..5 loop
+      dist := dist + power(v[j] - centroids[i][j], 2);
+    end loop;
+    dist := sqrt(dist);
+
+    -- ─── Keep track of the closest centroid ───
+    if dist < min_dist then
+      min_dist := dist;
+      best_cluster := i;
+    end if;
+  end loop;
+
+  return best_cluster;
+end;
+$$;
+
+
+-- ───────────────────────────────────────────────────────────────
+--  PART 3: Apply clustering to all students
+--  Saves the cluster_id to each student's profile
+-- ───────────────────────────────────────────────────────────────
+
+-- Add cluster_id column if not exists
+alter table profiles add column if not exists cluster_id int;
+
+-- Run clustering for every student
+update profiles p
+set cluster_id = assign_cluster(tags_to_vector(qr.personality_tags))
+from questionnaire_responses qr
+where qr.user_id = p.id;
+
+
+-- ───────────────────────────────────────────────────────────────
+--  VERIFY: Show cluster distribution
+-- ───────────────────────────────────────────────────────────────
+
+select
+  cluster_id,
+  case cluster_id
+    when 1 then 'Studious Quiet'
+    when 2 then 'Social Active'
+    when 3 then 'Chill Easygoing'
+    when 4 then 'Night Owl'
+  end as archetype,
+  count(*) as student_count
+from profiles
+where role != 'admin' and cluster_id is not null
+group by cluster_id
+order by cluster_id;

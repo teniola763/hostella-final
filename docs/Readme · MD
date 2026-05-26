@@ -1,0 +1,86 @@
+# Hostella — Smart Roommate Matching for Pan-Atlantic University
+
+> A web-based intelligent roommate matching system using **TOPSIS Multi-Criteria Decision Making** combined with **K-Means clustering** to pair compatible students into PAU hostels.
+
+**Final Year Project** by Teniola Tedlance · Information Science and Media Studies, Pan-Atlantic University
+
+---
+
+## 🎯 What Hostella Does
+
+Hostella replaces PAU's traditional first-come-first-served hostel allocation with an intelligent, compatibility-based matching system that:
+
+1. **Profiles every student** through a personality questionnaire
+2. **Clusters students** into 4 personality archetypes (K-Means)
+3. **Scores compatibility** between same-gender candidates (TOPSIS)
+4. **Lets students chat** before committing to be roommates (two-stage consent)
+5. **Auto-allocates rooms** with smart fill logic for compatibility-rich shared rooms
+6. **Empowers admins** with override controls for institutional needs
+
+## 🏗️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React + TypeScript + Vite |
+| Styling | Tailwind CSS + shadcn/ui |
+| Backend | Supabase (PostgreSQL + Auth + Realtime) |
+| Algorithms | TOPSIS MCDM + K-Means clustering + Jaccard similarity |
+| State | React Context + Supabase realtime subscriptions |
+
+## 📚 Documentation Index
+
+| File | Topic |
+|---|---|
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | System design, tech stack, database schema, data flow |
+| [MATCHING_FLOW.md](./MATCHING_FLOW.md) | Three-stage matching: TOPSIS → Mutual Accept → Mutual Confirm |
+| [MCDM_CLUSTERING.md](./MCDM_CLUSTERING.md) | Deep dive into TOPSIS and K-Means with academic references |
+| [ROOM_ALLOCATION.md](./ROOM_ALLOCATION.md) | Smart fill allocation, room types, occupancy logic |
+| [DESIGN_DECISIONS.md](./DESIGN_DECISIONS.md) | Trade-off analysis for major architectural choices |
+| [SETUP.md](./SETUP.md) | Local development setup and SQL migration order |
+| [DEFENSE_GUIDE.md](./DEFENSE_GUIDE.md) | Sample defense questions and rehearsed answers |
+
+## 🌟 Key Features
+
+- **13 PAU hostels** populated with ~1,832 beds across 7 female and 6 male hostels
+- **TOPSIS compatibility scoring** producing 0-99% match percentages
+- **K-Means clustering** grouping students into 4 personality archetypes
+- **Two-stage match flow** — accept to chat first, then confirm roommate (reduces post-allocation conflicts)
+- **Smart fill allocation** — places pairs in rooms where they're compatible with existing residents
+- **Real-time messaging** with unread badges and Stage 1 celebration modals
+- **Visual room layouts** for 1-man through 8-man bunk rooms
+- **Privacy-locked contact info** (phone/IG/TikTok only visible after mutual match)
+- **Gender-aware theming** — pink theme for girls, blue for boys
+- **Admin override system** — force-confirm, reset, reassign rooms
+
+## 🎓 Academic Foundations
+
+- **TOPSIS** — Hwang & Yoon (1981). *Multiple Attribute Decision Making: Methods and Applications.*
+- **K-Means** — MacQueen (1967). *Some Methods for Classification and Analysis of Multivariate Observations.*
+- **Big Five personality model** — McCrae & Costa (1987).
+- **Jaccard similarity** — for hostel preference overlap calculation.
+
+## 🏆 Why This Project Stands Out
+
+| Typical FYP | Hostella |
+|---|---|
+| Manual roommate matching | TOPSIS + K-Means automated |
+| Single-step allocation | Three-stage consent flow |
+| No conflict prevention | "Date before you marry" design |
+| Random room placement | Smart fill with group compatibility |
+| Basic admin tools | 5-stage status badges + overrides |
+| English-language tags | 4 named archetypes (Studious Quiet, Social Active, Chill Easygoing, Night Owl) |
+
+---
+
+## 🧪 Live Demo Account
+
+```
+Admin: admin@miaoda.com
+password : teni1234 
+```
+
+Sign in to view 1,700+ seeded students across all 13 PAU hostels.
+
+---
+
+

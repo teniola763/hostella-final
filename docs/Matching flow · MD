@@ -1,0 +1,209 @@
+# Hostella — Matching & Allocation Flow
+
+## 🎯 The Three-Stage Matching Architecture
+
+Hostella's matching pipeline has three distinct stages:
+
+```
+STAGE 0: COMPATIBILITY SCORING (Algorithm-driven)
+   ↓
+STAGE 1: MUTUAL ACCEPTANCE (Unlocks chat)
+   ↓
+STAGE 2: MUTUAL CONFIRMATION (Allocates room)
+```
+
+This **"date before you marry"** design reduces post-allocation conflicts that plague traditional housing systems.
+
+---
+
+## 📊 Stage 0: Compatibility Scoring
+
+### Inputs per student
+| Source | Collected |
+|---|---|
+| Registration | Gender, year, department |
+| Personality Quiz | 5+ trait tags (Night Owl, Tidy, Social, Active, etc.) |
+| Hostel Preferences | Selected hostels (e.g. Trinity, Pearl) |
+| Room Type Preferences | Preferred sizes (1-man through 8-man) |
+
+### Algorithm Pipeline
+
+```
+┌────────────────────────────────────────────────────┐
+│ 1. K-MEANS CLUSTERING (assign archetype)           │
+│    Each student → 1 of 4 clusters:                 │
+│      • Studious Quiet                              │
+│      • Social Active                               │
+│      • Chill Easygoing                             │
+│      • Night Owl                                   │
+└─────────────────┬──────────────────────────────────┘
+                  │
+                  ▼
+┌────────────────────────────────────────────────────┐
+│ 2. CANDIDATE FILTERING                             │
+│    Same gender + at least one shared hostel        │
+└─────────────────┬──────────────────────────────────┘
+                  │
+                  ▼
+┌────────────────────────────────────────────────────┐
+│ 3. TOPSIS MCDM SCORING                             │
+│    For each candidate:                             │
+│    • Convert tags to 5D personality vector         │
+│    • Calculate weighted Euclidean distance to      │
+│      ideal (your values) and anti-ideal            │
+│    • Closeness coefficient → 0-99% score           │
+│    • Hostel overlap adds 6th criterion             │
+└─────────────────┬──────────────────────────────────┘
+                  │
+                  ▼
+┌────────────────────────────────────────────────────┐
+│ 4. BIDIRECTIONAL INSERTION                         │
+│    Both sides see each other in matches            │
+│    Status: 'pending'                               │
+└────────────────────────────────────────────────────┘
+```
+
+See [MCDM_CLUSTERING.md](./MCDM_CLUSTERING.md) for full algorithm details.
+
+---
+
+## 🤝 Stage 1: Mutual Acceptance (Unlocks Chat)
+
+This is the **first commitment** — students agree to *talk* to each other.
+
+```
+Damilola sees Gabriella in /matches at 95% compatibility
+   ↓
+Damilola clicks "Accept to Chat"
+   ↓
+matches.status = 'accepted' (Damilola's row only)
+   ↓
+Gabriella sees Damilola, clicks "Accept to Chat"
+   ↓
+System detects BOTH accepted →
+   • matches.mutual_match = true on both rows
+   • Messaging UNLOCKS between them
+   • Stage 1 celebration modal appears 🎉
+```
+
+### What's UNLOCKED at Stage 1
+- ✅ Real-time messaging (/messages page)
+- ✅ See basic profile (bio, hobbies, personality tags)
+
+### What's STILL LOCKED
+- ❌ Contact info (phone/IG/TikTok)
+- ❌ Room allocation
+
+### Edge case: One side accepts only
+- That side: status = 'accepted', mutual_match = false → labeled "Waiting" in admin
+- Other side: still 'pending' until they decide
+
+---
+
+## ✨ Stage 2: Mutual Roommate Confirmation (Allocates Room)
+
+After chatting, students decide if they actually want to be roommates.
+
+```
+Damilola & Gabriella have been messaging for a week
+   ↓
+Damilola clicks "Be Roommates" on Gabriella's chat card
+   ↓
+matches.roommate_confirmed = true (Damilola's row only)
+   ↓
+Toast: "Waiting for Gabriella to confirm too 💕"
+   ↓
+Gabriella clicks "Be Roommates"
+   ↓
+System detects BOTH confirmed →
+   • allocate_room_for_pair() function runs
+   • Smart fill finds optimal room
+   • allocations row created
+   • Stage 2 rings badge celebration 🎉
+```
+
+### What's UNLOCKED at Stage 2
+- ✅ Room allocated automatically
+- ✅ Contact info revealed (phone, IG, TikTok)
+- ✅ "Your Room" card on dashboard with bed-by-bed layout
+- ✅ Status badge: "Roommates ✨"
+
+See [ROOM_ALLOCATION.md](./ROOM_ALLOCATION.md) for the smart fill logic.
+
+---
+
+## 🎨 Status Lifecycle
+
+| Status | Description | Visible to |
+|---|---|---|
+| `pending` | Suggested by algorithm, no one accepted yet | Student & admin |
+| `waiting` | One side accepted (status='accepted', mutual_match=false) | Both & admin |
+| `chatting` | Both accepted (mutual_match=true, roommate_confirmed=false) | Both & admin |
+| `roommates ✨` | Both confirmed (roommate_confirmed=true) → allocated | Both & admin |
+| `rejected` | Either side declined | Admin only |
+
+## 👤 Admin Override Powers
+
+Admins have full control via `/admin/matches`:
+
+| Action | Effect |
+|---|---|
+| Force Approve (✓) | Sets both `mutual_match=true` AND `roommate_confirmed=true`, skips student consent |
+| Reject (✗) | Sets status = 'rejected' |
+| Reset (↻) | Returns to 'pending' |
+| Delete (🗑) | Removes record entirely |
+| Override room | Manually reassigns from `/admin/allocations` |
+| Mark room offline | Removes from available pool |
+
+## 🎓 Why Two-Stage Instead of One
+
+| Single Accept (Tinder-style) | Two-Stage (Hostella) |
+|---|---|
+| One click → instant roommate | Chat first → then commit |
+| Fast | Slower but informed |
+| Less consent | Stronger consent |
+| More post-allocation regret | Reduces regret |
+| Mimics dating apps | Mimics real-life decisions |
+
+**Hostella's design prevents:** "I matched with X but never actually spoke to them, and now I have to live with them for a year."
+
+## 📈 Real Example
+
+**Tami signs up → completes onboarding**
+
+```sql
+-- Auto-trigger fires on hostel_preferences insert
+generate_matches_for_user(tami_id)
+   ↓
+-- Tami's cluster determined
+profiles.cluster_id = 4 (Night Owl)
+   ↓
+-- TOPSIS finds 70 compatible candidates
+-- (same gender + shared hostels + scored)
+   ↓
+-- Bidirectional inserts complete
+-- Tami sees 30 top matches in her UI
+-- Existing students now also see Tami in their matches
+```
+
+**Tami chats with Rennie (95% match):**
+
+```sql
+-- Stage 1
+matches set status='accepted', mutual_match=true (both rows)
+-- Messaging unlocked
+
+-- Stage 2 (after a week of chatting)
+matches set roommate_confirmed=true (both rows)
+allocate_room_for_pair(tami_id, rennie_id)
+   ↓ smart fill finds 2-man room in Trinity
+allocations row created
+room_inventory.occupied += 2
+   ↓ Stage 2 badge shows: "Trinity Room A-101"
+```
+
+## 🎤 Defense Talking Point
+
+> "Hostella's matching pipeline implements a three-stage commitment model. Stage 0 uses TOPSIS Multi-Criteria Decision Making combined with K-Means clustering to score compatibility. Stage 1 — mutual acceptance — unlocks messaging so students can verify compatibility through conversation. Stage 2 — mutual confirmation — finalizes the roommate decision and triggers smart fill room allocation. This progressive disclosure design reduces post-allocation conflicts that plague traditional university housing systems, while admin override mechanisms handle institutional edge cases."
+
+🎓 **A-grade explanation.**

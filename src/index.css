@@ -1,0 +1,183 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+@layer base {
+  /* ── NEUTRAL (Landing / Login / Register) ─────────────────── */
+  :root {
+    --radius: 0.75rem;
+
+    --background: 0 0% 99%;
+    --foreground: 220 15% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 15% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 15% 12%;
+
+    --primary: 330 72% 65%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 85% 62%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
+
+    --accent: 330 50% 95%;
+    --accent-foreground: 330 50% 35%;
+
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 330 72% 65%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Custom gradient variables */
+    --grad-pink: #fce7f3;
+    --grad-blue: #dbeafe;
+    --grad-mid: #f3e8ff;
+  }
+
+  /* ── GIRLS THEME (Pink) ───────────────────────────────────── */
+  [data-theme="girls"] {
+    --background: 330 60% 99%;
+    --foreground: 330 15% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 330 15% 12%;
+
+    --primary: 330 72% 65%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 350 80% 72%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 330 30% 96%;
+    --muted-foreground: 330 10% 46%;
+
+    --accent: 330 60% 95%;
+    --accent-foreground: 330 50% 35%;
+
+    --border: 330 25% 90%;
+    --input: 330 25% 90%;
+    --ring: 330 72% 65%;
+
+    --grad-pink: #fce7f3;
+    --grad-blue: #fbcfe8;
+    --grad-mid: #fdf2f8;
+  }
+
+  /* ── BOYS THEME (Blue) ────────────────────────────────────── */
+  [data-theme="boys"] {
+    --background: 210 60% 99%;
+    --foreground: 210 15% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 210 15% 12%;
+
+    --primary: 210 90% 56%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 200 85% 55%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 210 30% 96%;
+    --muted-foreground: 210 10% 46%;
+
+    --accent: 210 60% 94%;
+    --accent-foreground: 210 50% 30%;
+
+    --border: 210 25% 90%;
+    --input: 210 25% 90%;
+    --ring: 210 90% 56%;
+
+    --grad-pink: #dbeafe;
+    --grad-blue: #bfdbfe;
+    --grad-mid: #eff6ff;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 5px;
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 4px;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'DM Sans', sans-serif;
+    font-feature-settings: "kern" 1;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Playfair Display', serif;
+    @apply text-balance;
+  }
+
+  p { @apply text-pretty; }
+}
+
+/* ── Utility classes ─────────────────────────────── */
+@layer utilities {
+  .font-display  { font-family: 'Playfair Display', serif; }
+  .font-body     { font-family: 'DM Sans', sans-serif; }
+
+  /* Animated gradient background for landing/auth pages */
+  .bg-hostella-gradient {
+    background: linear-gradient(135deg,
+      var(--grad-pink) 0%,
+      var(--grad-mid)  50%,
+      var(--grad-blue) 100%);
+  }
+
+  /* Soft card with themed border */
+  .card-themed {
+    @apply bg-card border border-border rounded-2xl shadow-sm;
+  }
+
+  /* Floating orb decoration */
+  .orb {
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: 0.35;
+    position: absolute;
+    pointer-events: none;
+  }
+
+  /* Step transition animation */
+  .step-enter {
+    animation: stepIn 0.3s ease forwards;
+  }
+
+  @keyframes stepIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* OTP input styling */
+  .otp-slot {
+    @apply flex items-center justify-center w-12 h-14 text-xl font-bold border-2
+           border-border rounded-xl bg-background transition-all;
+  }
+  .otp-slot[data-active] {
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.15);
+  }
+}
