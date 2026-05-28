@@ -1,0 +1,16 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 05 — ROOM INVENTORY TABLE
+-- Tracks all rooms across all hostels with capacity and occupancy
+-- ═══════════════════════════════════════════════════════════════
+
+create table if not exists room_inventory (
+  id              uuid primary key default uuid_generate_v4(),
+  hostel_id       text references hostels(id),
+  room_id         text not null,
+  room_type       text,
+  total_capacity  int default 2,
+  occupied        int default 0,
+  available       boolean default true,
+  created_at      timestamptz default now(),
+  unique(hostel_id, room_id)
+);

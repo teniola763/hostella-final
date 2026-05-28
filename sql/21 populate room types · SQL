@@ -1,0 +1,24 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 21 — POPULATE ROOM TYPES
+-- Distributes room_type assignments across the room_inventory
+--
+-- Each hostel has a designed mix of room sizes:
+--   Trinity:           10% 1-man, 60% 2-man, 30% 4-man
+--   Pearl:             30% 1-man, 70% 2-man
+--   Queen Mary:        60% 2-man, 40% 4-man
+--   Cooperative Queens: 40% 2-man, 25% 3-man, 25% 4-man, 10% 8-man
+--   Redwood:           15% 1-man, 85% 2-man
+--   Cedar:             25% 1-man, 35% 2-man, 25% 3-man, 15% 4-man
+--   Trezadel:          20% 1-man, 40% 2-man, 25% 3-man, 15% 4-man
+--   EDC Boys:          25% 1-man, 75% 2-man
+--   Emerald:           20% 2-man, 50% 3-man, 30% 4-man
+--   Amethyst:          20% 2-man, 50% 3-man, 30% 4-man
+--   Faith:             15% 1-man, 35% 2-man, 25% 3-man, 15% 4-man, 10% 5-man
+--   Pod:               15% 2-man, 40% 3-man, 25% 4-man, 20% 5-man
+--   Cooperative Kings: 15% 1-man, 30% 2-man, 25% 3-man, 20% 4-man, 10% 5-man
+-- ═══════════════════════════════════════════════════════════════
+
+-- Run room_type updates per hostel via admin dashboard,
+-- or use a separate seed script aligned with your room layout.
+
+select 'Migration 21: Distribute room_types per hostel via admin or seed script' as note;

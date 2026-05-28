@@ -1,0 +1,6 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 10 — ENABLE REALTIME ON MESSAGES
+-- Allows clients to subscribe to live message inserts via WebSocket
+-- ═══════════════════════════════════════════════════════════════
+
+alter publication supabase_realtime add table messages;

@@ -1,0 +1,84 @@
+-- ═══════════════════════════════════════════════════════════════
+--  MIGRATION 20 — K-MEANS CLUSTERING (CALIBRATED)
+--  Assigns each student to one of 4 personality archetypes.
+--
+--  Reference: MacQueen, J. (1967). Some Methods for Classification
+--  and Analysis of Multivariate Observations.
+--
+--  Centroids calibrated against actual student tag distribution.
+-- ═══════════════════════════════════════════════════════════════
+
+
+-- ─── K-Means cluster assignment ───────────────────────
+create or replace function assign_cluster(v numeric[])
+returns int
+language plpgsql immutable
+as $$
+declare
+  -- The 4 personality archetype centroids
+  centroids numeric[][] := array[
+    -- Cluster 1: STUDIOUS QUIET
+    --   Tidy + Early Bird + Introvert + Focused + Quiet
+    array[5.0, 5.0, 2.0, 5.0, 1.0],
+
+    -- Cluster 2: SOCIAL ACTIVE
+    --   Moderate + Balanced sleep + Extrovert + Casual + Lively
+    array[3.0, 3.0, 5.0, 3.0, 5.0],
+
+    -- Cluster 3: CHILL EASYGOING
+    --   Balanced across all dimensions
+    array[3.0, 3.0, 4.0, 2.0, 3.0],
+
+    -- Cluster 4: NIGHT OWL
+    --   Late sleeper + Social + Active
+    array[3.0, 1.0, 4.0, 3.0, 4.0]
+  ];
+
+  min_dist numeric := 999999;
+  best_cluster int := 3;  -- default to Chill
+  dist numeric;
+  i int;
+  j int;
+begin
+  -- Loop through all 4 centroids
+  for i in 1..4 loop
+    dist := 0;
+    -- Euclidean distance: √[ Σ (v[j] - centroid[i][j])² ]
+    for j in 1..5 loop
+      dist := dist + power(v[j] - centroids[i][j], 2);
+    end loop;
+    dist := sqrt(dist);
+
+    -- Track closest centroid
+    if dist < min_dist then
+      min_dist := dist;
+      best_cluster := i;
+    end if;
+  end loop;
+
+  return best_cluster;
+end;
+$$;
+
+
+-- ─── Apply clustering to all existing students ────────
+update profiles p
+set cluster_id = assign_cluster(tags_to_vector(qr.personality_tags))
+from questionnaire_responses qr
+where qr.user_id = p.id and p.role != 'admin';
+
+
+-- ─── Verify cluster distribution ──────────────────────
+select
+  cluster_id,
+  case cluster_id
+    when 1 then 'Studious Quiet'
+    when 2 then 'Social Active'
+    when 3 then 'Chill Easygoing'
+    when 4 then 'Night Owl'
+  end as archetype,
+  count(*) as student_count
+from profiles
+where role != 'admin' and cluster_id is not null
+group by cluster_id
+order by cluster_id;

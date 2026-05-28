@@ -1,0 +1,19 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 15 — AUTO-MATCH TRIGGER
+-- Automatically fires generate_matches_for_user() whenever a
+-- student inserts/updates their hostel preferences.
+-- ═══════════════════════════════════════════════════════════════
+
+create or replace function trigger_generate_matches()
+returns trigger as $$
+begin
+  perform generate_matches_for_user(new.user_id);
+  return new;
+end;
+$$ language plpgsql security definer;
+
+-- Attach trigger to hostel_preferences
+drop trigger if exists trg_generate_matches on hostel_preferences;
+create trigger trg_generate_matches
+after insert or update on hostel_preferences
+for each row execute function trigger_generate_matches();

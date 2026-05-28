@@ -1,0 +1,47 @@
+-- ═══════════════════════════════════════════════════════════════
+--  MIGRATION 23 — AUTO-ALLOCATION TRIGGER
+--  Database-level guarantee that allocation fires whenever
+--  BOTH students confirm being roommates.
+--
+--  This makes allocation bulletproof — works even if the
+--  frontend has bugs or the user closes the browser.
+-- ═══════════════════════════════════════════════════════════════
+
+
+-- ─── Trigger function ────────────────────────────────
+create or replace function trigger_room_allocation()
+returns trigger as $$
+declare
+  other_row record;
+begin
+  -- Only fire when roommate_confirmed flips to true
+  if new.roommate_confirmed = true
+     and (old.roommate_confirmed is distinct from true) then
+
+    -- Check if the OTHER side has also confirmed
+    select * into other_row from matches
+    where user_id = new.matched_user_id
+      and matched_user_id = new.user_id
+      and roommate_confirmed = true;
+
+    if found then
+      -- Both sides confirmed → allocate room
+      perform allocate_room_for_pair(new.user_id, new.matched_user_id);
+    end if;
+  end if;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+
+-- ─── Attach trigger to matches table ─────────────────
+drop trigger if exists matches_roommate_confirmed on matches;
+create trigger matches_roommate_confirmed
+after update of roommate_confirmed on matches
+for each row execute function trigger_room_allocation();
+
+
+-- ─── Verify trigger is installed ─────────────────────
+select trigger_name, event_manipulation, action_timing
+from information_schema.triggers
+where trigger_name = 'matches_roommate_confirmed';

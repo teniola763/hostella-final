@@ -1,0 +1,145 @@
+-- ═══════════════════════════════════════════════════════════════
+--  MIGRATION 22 — SMART FILL ROOM ALLOCATION
+--
+--  When two students confirm being roommates, this algorithm
+--  places them in the OPTIMAL room based on:
+--    1. Shared hostel + room type preferences
+--    2. Fill priority (favors rooms that can be completed)
+--    3. Group compatibility (TOPSIS avg with existing occupants)
+-- ═══════════════════════════════════════════════════════════════
+
+
+-- ─── Group compatibility scoring ──────────────────────
+-- Returns avg TOPSIS score between new pair and existing room residents
+create or replace function room_group_compat(
+  p_user1_id uuid,
+  p_user2_id uuid,
+  p_hostel_id text,
+  p_room_id text
+) returns numeric
+language plpgsql
+as $$
+declare
+  total_score numeric := 0;
+  occupant_count int := 0;
+  user1_vector numeric[];
+  user2_vector numeric[];
+  user1_hostels text[];
+  occupant_record record;
+  inter int; uni int; overlap numeric;
+begin
+  select tags_to_vector(personality_tags) into user1_vector from questionnaire_responses where user_id = p_user1_id;
+  select tags_to_vector(personality_tags) into user2_vector from questionnaire_responses where user_id = p_user2_id;
+  select hostel_ids into user1_hostels from hostel_preferences where user_id = p_user1_id;
+
+  -- Iterate existing occupants of this room
+  for occupant_record in
+    select qr.user_id, tags_to_vector(qr.personality_tags) as vec, hp.hostel_ids as hostels
+    from questionnaire_responses qr
+    join hostel_preferences hp on hp.user_id = qr.user_id
+    where qr.user_id in (
+      select student1_id from allocations where hostel_id = p_hostel_id and room_id = p_room_id
+      union
+      select student2_id from allocations where hostel_id = p_hostel_id and room_id = p_room_id
+    )
+  loop
+    select cardinality(array(select unnest(user1_hostels) intersect select unnest(occupant_record.hostels))) into inter;
+    select cardinality(array(select unnest(user1_hostels) union select unnest(occupant_record.hostels))) into uni;
+    overlap := case when uni = 0 then 0 else inter::numeric / uni end;
+
+    -- Average score for incoming pair vs each occupant
+    total_score := total_score + (
+      topsis_score(user1_vector, occupant_record.vec, overlap)
+      + topsis_score(user2_vector, occupant_record.vec, overlap)
+    ) / 2.0;
+    occupant_count := occupant_count + 1;
+  end loop;
+
+  if occupant_count = 0 then return 100; end if;
+  return total_score / occupant_count;
+end;
+$$;
+
+
+-- ─── Main allocation function ─────────────────────────
+-- Places a confirmed pair into the optimal room
+create or replace function allocate_room_for_pair(
+  p_user1_id uuid,
+  p_user2_id uuid
+) returns table(hostel_id text, room_id text, room_type text)
+language plpgsql
+as $$
+declare
+  shared_hostels text[];
+  shared_room_types text[];
+  target record;
+begin
+  -- If pair is already allocated, return that allocation
+  if exists (
+    select 1 from allocations
+    where (student1_id = p_user1_id and student2_id = p_user2_id)
+       or (student1_id = p_user2_id and student2_id = p_user1_id)
+  ) then
+    select a.hostel_id, a.room_id, ri.room_type into target
+    from allocations a
+    left join room_inventory ri on ri.hostel_id = a.hostel_id and ri.room_id = a.room_id
+    where (a.student1_id = p_user1_id and a.student2_id = p_user2_id)
+       or (a.student1_id = p_user2_id and a.student2_id = p_user1_id)
+    limit 1;
+    hostel_id := target.hostel_id; room_id := target.room_id; room_type := target.room_type;
+    return next; return;
+  end if;
+
+  -- Find their shared hostel and room type preferences
+  select array(select unnest(hp1.hostel_ids) intersect select unnest(hp2.hostel_ids))
+  into shared_hostels
+  from hostel_preferences hp1, hostel_preferences hp2
+  where hp1.user_id = p_user1_id and hp2.user_id = p_user2_id;
+
+  select array(select unnest(hp1.room_types) intersect select unnest(hp2.room_types))
+  into shared_room_types
+  from hostel_preferences hp1, hostel_preferences hp2
+  where hp1.user_id = p_user1_id and hp2.user_id = p_user2_id;
+
+  -- Find best room: smart fill + group compatibility
+  select ri.hostel_id, ri.room_id, ri.room_type into target
+  from room_inventory ri
+  where ri.available = true
+    and ri.room_type != '1-man'      -- exclude single rooms (can't fit a pair)
+    and (ri.total_capacity - coalesce(ri.occupied, 0)) >= 2
+    and (shared_hostels is null or array_length(shared_hostels, 1) is null
+         or ri.hostel_id = any(shared_hostels))
+    and (shared_room_types is null or array_length(shared_room_types, 1) is null
+         or ri.room_type = any(shared_room_types))
+  order by
+    -- ⭐ FILL PRIORITY: favor rooms that can be completed
+    case
+      when ri.room_type = '2-man' and coalesce(ri.occupied,0) = 0 then 1
+      when ri.room_type = '3-man' and coalesce(ri.occupied,0) = 1 then 2
+      when ri.room_type = '4-man' and coalesce(ri.occupied,0) = 2 then 3
+      when ri.room_type = '3-man' and coalesce(ri.occupied,0) = 0 then 4
+      when ri.room_type = '5-man' and coalesce(ri.occupied,0) = 3 then 5
+      when ri.room_type = '4-man' and coalesce(ri.occupied,0) = 0 then 6
+      when ri.room_type = '5-man' and coalesce(ri.occupied,0) = 0 then 7
+      else 8
+    end asc,
+    -- ⭐ GROUP COMPATIBILITY: if multiple rooms match priority, pick best fit
+    room_group_compat(p_user1_id, p_user2_id, ri.hostel_id, ri.room_id) desc
+  limit 1;
+
+  if target.hostel_id is null then return; end if;
+
+  -- Insert allocation
+  insert into allocations (student1_id, student2_id, hostel_id, room_id, status)
+  values (p_user1_id, p_user2_id, target.hostel_id, target.room_id, 'allocated');
+
+  -- Increment occupancy
+  update room_inventory
+  set occupied = coalesce(occupied, 0) + 2
+  where room_inventory.hostel_id = target.hostel_id
+    and room_inventory.room_id = target.room_id;
+
+  hostel_id := target.hostel_id; room_id := target.room_id; room_type := target.room_type;
+  return next;
+end;
+$$;

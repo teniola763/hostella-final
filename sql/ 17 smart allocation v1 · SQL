@@ -1,0 +1,8 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 17 — SMART ROOM ALLOCATION (v1 STUB)
+-- This stub was an early version of room allocation.
+-- It is fully replaced by migration 22 which implements
+-- the smart-fill algorithm with group compatibility scoring.
+-- ═══════════════════════════════════════════════════════════════
+
+select 'Migration 17: Replaced by Migration 22 (smart fill)' as note;

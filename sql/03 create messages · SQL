@@ -1,0 +1,13 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 03 — MESSAGES TABLE
+-- Real-time messaging between matched students
+-- ═══════════════════════════════════════════════════════════════
+
+create table if not exists messages (
+  id           uuid primary key default uuid_generate_v4(),
+  sender_id    uuid references profiles(id) on delete cascade,
+  receiver_id  uuid references profiles(id) on delete cascade,
+  content      text not null,
+  read         boolean default false,
+  created_at   timestamptz default now()
+);

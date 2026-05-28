@@ -1,0 +1,12 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 08 — UPDATE TRIGGERS
+-- Reusable trigger functions for tracking timestamps
+-- ═══════════════════════════════════════════════════════════════
+
+create or replace function update_modified_column()
+returns trigger as $$
+begin
+  new.created_at = now();
+  return new;
+end;
+$$ language plpgsql;

@@ -1,0 +1,20 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 11 — INITIAL ROOM SEEDING
+-- Populates the room_inventory table with actual rooms per hostel
+--
+-- NOTE: Replace this with your actual room layout — this is a sample.
+-- Total beds across all hostels ≈ 1832 (as designed for PAU).
+-- ═══════════════════════════════════════════════════════════════
+
+-- Sample: Trinity 2-man rooms (100, 101, 102...)
+-- insert into room_inventory (hostel_id, room_id, room_type, total_capacity)
+-- values
+--   ('trinity', 'A-100', '2-man', 2),
+--   ('trinity', 'A-101', '2-man', 2),
+--   ('trinity', 'A-102', '2-man', 2)
+-- on conflict (hostel_id, room_id) do nothing;
+
+-- For full seeding, use the admin dashboard to add rooms,
+-- or run a separate seed script for each hostel.
+
+select 'Migration 11: Use admin dashboard to seed rooms' as note;

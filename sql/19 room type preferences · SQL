@@ -1,0 +1,11 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 19 — ROOM TYPE PREFERENCES
+-- Allows students to specify preferred room sizes (1-man, 2-man, etc.)
+-- ═══════════════════════════════════════════════════════════════
+
+alter table hostel_preferences
+  add column if not exists room_types text[];
+
+-- Also add cluster_id to profiles for K-Means archetype storage
+alter table profiles
+  add column if not exists cluster_id int;

@@ -1,0 +1,13 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 07 — RPC HELPERS
+-- Reusable functions called from frontend or other functions
+-- ═══════════════════════════════════════════════════════════════
+
+-- Check if a user is an admin (used in RLS policies)
+create or replace function is_admin(uid uuid)
+returns boolean
+language sql
+stable
+as $$
+  select exists (select 1 from profiles p where p.id = uid and p.role = 'admin');
+$$;

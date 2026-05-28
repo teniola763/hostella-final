@@ -1,0 +1,24 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 02 — MATCHES & ALLOCATIONS
+-- ═══════════════════════════════════════════════════════════════
+
+create table if not exists matches (
+  id               uuid primary key default uuid_generate_v4(),
+  user_id          uuid references profiles(id) on delete cascade,
+  matched_user_id  uuid references profiles(id) on delete cascade,
+  score            int default 0,
+  status           text default 'pending' check (status in ('pending','accepted','rejected')),
+  mutual_match     boolean default false,
+  created_at       timestamptz default now(),
+  unique(user_id, matched_user_id)
+);
+
+create table if not exists allocations (
+  id            uuid primary key default uuid_generate_v4(),
+  student1_id   uuid references profiles(id) on delete cascade,
+  student2_id   uuid references profiles(id) on delete cascade,
+  hostel_id     text,
+  room_id       text,
+  status        text default 'allocated',
+  allocated_at  timestamptz default now()
+);

@@ -1,0 +1,111 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 06 — ROW LEVEL SECURITY (RLS) POLICIES
+-- Privacy-first access control for all tables
+-- ═══════════════════════════════════════════════════════════════
+
+-- Enable RLS on all tables
+alter table profiles                enable row level security;
+alter table questionnaire_responses enable row level security;
+alter table hostel_preferences      enable row level security;
+alter table matches                 enable row level security;
+alter table allocations             enable row level security;
+alter table messages                enable row level security;
+alter table hostels                 enable row level security;
+alter table room_inventory          enable row level security;
+
+
+-- ─── Profiles ──────────────────────────────────────────
+drop policy if exists "Profiles readable by all auth" on profiles;
+create policy "Profiles readable by all auth" on profiles
+  for select to authenticated using (true);
+
+drop policy if exists "Users update own profile" on profiles;
+create policy "Users update own profile" on profiles
+  for update to authenticated using (auth.uid() = id);
+
+drop policy if exists "Users insert own profile" on profiles;
+create policy "Users insert own profile" on profiles
+  for insert to authenticated with check (auth.uid() = id);
+
+drop policy if exists "Admins can do all" on profiles;
+create policy "Admins can do all" on profiles for all to authenticated using (
+  exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin')
+);
+
+
+-- ─── Questionnaire ─────────────────────────────────────
+drop policy if exists "Users manage own quiz" on questionnaire_responses;
+create policy "Users manage own quiz" on questionnaire_responses
+  for all to authenticated using (auth.uid() = user_id);
+
+
+-- ─── Hostel preferences ────────────────────────────────
+drop policy if exists "Users manage own prefs" on hostel_preferences;
+create policy "Users manage own prefs" on hostel_preferences
+  for all to authenticated using (auth.uid() = user_id);
+
+
+-- ─── Matches ───────────────────────────────────────────
+drop policy if exists "Users view own matches" on matches;
+create policy "Users view own matches" on matches
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "Users update own matches" on matches;
+create policy "Users update own matches" on matches
+  for update to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "Users insert own matches" on matches;
+create policy "Users insert own matches" on matches
+  for insert to authenticated with check (auth.uid() = user_id);
+
+drop policy if exists "Users update mirror matches" on matches;
+create policy "Users update mirror matches" on matches
+  for update to authenticated using (matched_user_id = auth.uid());
+
+
+-- ─── Allocations ───────────────────────────────────────
+drop policy if exists "Users view own allocations" on allocations;
+create policy "Users view own allocations" on allocations
+  for select to authenticated using (
+    student1_id = auth.uid() or student2_id = auth.uid()
+  );
+
+drop policy if exists "Admins manage allocations" on allocations;
+create policy "Admins manage allocations" on allocations for all to authenticated using (
+  exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin')
+);
+
+
+-- ─── Messages ──────────────────────────────────────────
+drop policy if exists "Users send messages" on messages;
+create policy "Users send messages" on messages
+  for insert to authenticated with check (sender_id = auth.uid());
+
+drop policy if exists "Users read own messages" on messages;
+create policy "Users read own messages" on messages for select to authenticated using (
+  sender_id = auth.uid() or receiver_id = auth.uid()
+);
+
+drop policy if exists "Users update messages they received" on messages;
+create policy "Users update messages they received" on messages
+  for update to authenticated using (receiver_id = auth.uid());
+
+
+-- ─── Hostels & Rooms ───────────────────────────────────
+drop policy if exists "Anyone view hostels" on hostels;
+create policy "Anyone view hostels" on hostels
+  for select to authenticated using (true);
+
+drop policy if exists "Admins manage hostels" on hostels;
+create policy "Admins manage hostels" on hostels for all to authenticated using (
+  exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin')
+);
+
+drop policy if exists "Anyone view rooms" on room_inventory;
+create policy "Anyone view rooms" on room_inventory
+  for select to authenticated using (true);
+
+drop policy if exists "Admins manage rooms" on room_inventory;
+create policy "Admins manage rooms" on room_inventory for all to authenticated using (
+  exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin')
+);

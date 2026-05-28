@@ -1,0 +1,22 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 16 — BACKFILL MATCHES
+-- One-time data migration: ensures every existing student has
+-- their matches generated. Safe to re-run.
+-- ═══════════════════════════════════════════════════════════════
+
+-- Run match generation for every student with preferences
+do $$
+declare
+  student_record record;
+begin
+  for student_record in
+    select p.id
+    from profiles p
+    join hostel_preferences hp on hp.user_id = p.id
+    where p.role != 'admin'
+  loop
+    perform generate_matches_for_user(student_record.id);
+  end loop;
+end $$;
+
+select 'Migration 16: Matches backfilled for all students' as note;

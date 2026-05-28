@@ -1,0 +1,9 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 14 — AUTO MATCH FUNCTION (v2 STUB)
+-- This stub was a placeholder for the matching engine.
+-- It is fully replaced by migration 18 which implements
+-- TOPSIS MCDM + K-Means clustering.
+-- ═══════════════════════════════════════════════════════════════
+
+-- See migration 18 for the actual generate_matches_for_user() function.
+select 'Migration 14: Replaced by Migration 18' as note;

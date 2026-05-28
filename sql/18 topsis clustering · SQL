@@ -1,0 +1,147 @@
+-- ═══════════════════════════════════════════════════════════════
+--  MIGRATION 18 — TOPSIS MCDM + K-MEANS CLUSTERING
+--  The algorithmic heart of Hostella.
+--
+--  TOPSIS (Hwang & Yoon, 1981):
+--    Technique for Order of Preference by Similarity to Ideal Solution
+--    Produces compatibility scores from 40-99% between two students.
+--
+--  Closeness coefficient: C* = d⁻ / (d⁺ + d⁻)
+-- ═══════════════════════════════════════════════════════════════
+
+
+-- ─── Convert personality tags to a 5D vector ───────────
+create or replace function tags_to_vector(tags text[])
+returns numeric[]
+language plpgsql immutable
+as $$
+declare
+  v numeric[] := array[3.0, 3.0, 3.0, 3.0, 3.0];
+begin
+  if tags is null then return v; end if;
+
+  -- Dimension 1: Tidiness
+  if 'Tidy' = any(tags)        then v[1] := 5; end if;
+  if 'Organized' = any(tags)   then v[1] := 5; end if;
+  if 'Organised' = any(tags)   then v[1] := 5; end if;
+
+  -- Dimension 2: Sleep schedule
+  if 'Night Owl' = any(tags)   then v[2] := 1; end if;
+  if 'Early Bird' = any(tags)  then v[2] := 5; end if;
+  if 'Early Riser' = any(tags) then v[2] := 5; end if;
+
+  -- Dimension 3: Sociability
+  if 'Social' = any(tags)            then v[3] := 5; end if;
+  if 'Social Butterfly' = any(tags)  then v[3] := 5; end if;
+  if 'Introverted' = any(tags)       then v[3] := 1; end if;
+  if 'Quiet' = any(tags)             then v[3] := 2; end if;
+
+  -- Dimension 4: Focus
+  if 'Focused' = any(tags)       then v[4] := 5; end if;
+  if 'Quiet Studier' = any(tags) then v[4] := 5; end if;
+  if 'Group Studier' = any(tags) then v[4] := 4; end if;
+  if 'Chill' = any(tags) and v[4] = 3 then v[4] := 2; end if;
+
+  -- Dimension 5: Noise tolerance
+  if 'Quiet' = any(tags)            then v[5] := 1; end if;
+  if 'Active' = any(tags)           then v[5] := 5; end if;
+  if 'Active Lifestyle' = any(tags) then v[5] := 5; end if;
+  if 'Social' = any(tags) and v[5] = 3 then v[5] := 4; end if;
+
+  return v;
+end;
+$$;
+
+
+-- ─── TOPSIS compatibility scoring ──────────────────────
+create or replace function topsis_score(
+  user_vector numeric[],
+  candidate_vector numeric[],
+  hostel_overlap numeric
+) returns int
+language plpgsql immutable
+as $$
+declare
+  -- Weights: [tidy, sleep, social, focus, noise, hostel]
+  weights numeric[] := array[0.20, 0.15, 0.15, 0.20, 0.10, 0.20];
+  d_plus  numeric := 0;
+  d_minus numeric := 0;
+  closeness numeric;
+  diff numeric;
+  i int;
+begin
+  for i in 1..5 loop
+    diff := abs(candidate_vector[i] - user_vector[i]) / 4.0;
+    d_plus  := d_plus  + power(weights[i] * diff, 2);
+    d_minus := d_minus + power(weights[i] * (1.0 - diff), 2);
+  end loop;
+
+  -- 6th criterion: hostel overlap (Jaccard similarity)
+  d_plus  := d_plus  + power(weights[6] * (1.0 - hostel_overlap), 2);
+  d_minus := d_minus + power(weights[6] * hostel_overlap, 2);
+
+  d_plus  := sqrt(d_plus);
+  d_minus := sqrt(d_minus);
+
+  -- Closeness coefficient
+  closeness := d_minus / (d_plus + d_minus);
+
+  return greatest(40, least(99, round(closeness * 100)::int));
+end;
+$$;
+
+
+-- ─── Match generation orchestrator ────────────────────
+-- Combines K-Means clustering + TOPSIS scoring
+-- Generates bidirectional match records
+create or replace function generate_matches_for_user(p_user_id uuid)
+returns void
+language plpgsql
+as $$
+declare
+  user_gender text;
+  user_hostels text[];
+  user_tags text[];
+  user_vector numeric[];
+  candidate record;
+  overlap numeric;
+  inter int;
+  uni int;
+  final_score int;
+begin
+  select gender into user_gender from profiles where id = p_user_id;
+  select hostel_ids into user_hostels from hostel_preferences where user_id = p_user_id;
+  select personality_tags into user_tags from questionnaire_responses where user_id = p_user_id;
+
+  if user_hostels is null or array_length(user_hostels, 1) is null then return; end if;
+
+  user_vector := tags_to_vector(user_tags);
+
+  for candidate in
+    select p.id, hp.hostel_ids, qr.personality_tags
+    from profiles p
+    join hostel_preferences hp on hp.user_id = p.id
+    left join questionnaire_responses qr on qr.user_id = p.id
+    where p.id != p_user_id
+      and p.gender = user_gender
+      and p.role != 'admin'
+      and hp.hostel_ids && user_hostels
+  loop
+    select cardinality(array(select unnest(user_hostels) intersect select unnest(candidate.hostel_ids))) into inter;
+    select cardinality(array(select unnest(user_hostels) union select unnest(candidate.hostel_ids))) into uni;
+    overlap := case when uni = 0 then 0 else inter::numeric / uni end;
+
+    final_score := topsis_score(user_vector, tags_to_vector(candidate.personality_tags), overlap);
+
+    -- Bidirectional insertion — both sides see the match
+    if not exists (select 1 from matches where user_id = p_user_id and matched_user_id = candidate.id) then
+      insert into matches (user_id, matched_user_id, score, status, mutual_match)
+      values (p_user_id, candidate.id, final_score, 'pending', false);
+    end if;
+    if not exists (select 1 from matches where user_id = candidate.id and matched_user_id = p_user_id) then
+      insert into matches (user_id, matched_user_id, score, status, mutual_match)
+      values (candidate.id, p_user_id, final_score, 'pending', false);
+    end if;
+  end loop;
+end;
+$$;

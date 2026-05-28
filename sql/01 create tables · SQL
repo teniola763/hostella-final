@@ -1,0 +1,36 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 01 — CREATE CORE TABLES
+-- profiles, questionnaire_responses, hostel_preferences
+-- ═══════════════════════════════════════════════════════════════
+
+create extension if not exists "uuid-ossp";
+
+-- ─── Profiles ───────────────────────────────────────────
+create table if not exists profiles (
+  id           uuid primary key references auth.users(id) on delete cascade,
+  full_name    text,
+  student_id   text,
+  department   text,
+  year         text,
+  gender       text check (gender in ('male','female')),
+  avatar_url   text,
+  role         text default 'user' check (role in ('user','admin')),
+  created_at   timestamptz default now()
+);
+
+-- ─── Questionnaire responses ────────────────────────────
+create table if not exists questionnaire_responses (
+  id                uuid primary key default uuid_generate_v4(),
+  user_id           uuid unique references profiles(id) on delete cascade,
+  answers           jsonb,
+  personality_tags  text[],
+  created_at        timestamptz default now()
+);
+
+-- ─── Hostel preferences ─────────────────────────────────
+create table if not exists hostel_preferences (
+  id          uuid primary key default uuid_generate_v4(),
+  user_id     uuid unique references profiles(id) on delete cascade,
+  hostel_ids  text[],
+  created_at  timestamptz default now()
+);

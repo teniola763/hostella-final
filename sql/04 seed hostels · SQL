@@ -1,0 +1,33 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 04 — HOSTELS SEEDING
+-- 13 Pan-Atlantic University hostels (7 female + 6 male)
+-- ═══════════════════════════════════════════════════════════════
+
+create table if not exists hostels (
+  id          text primary key,
+  name        text not null,
+  gender      text check (gender in ('male','female')),
+  description text,
+  created_at  timestamptz default now()
+);
+
+-- Female hostels (7)
+insert into hostels (id, name, gender) values
+  ('trinity', 'Trinity', 'female'),
+  ('pearl', 'Pearl', 'female'),
+  ('queen-mary', 'Queen Mary', 'female'),
+  ('cooperative-queens', 'Cooperative Queens', 'female'),
+  ('redwood', 'Redwood', 'female'),
+  ('cedar', 'Cedar', 'female'),
+  ('trezadel', 'Trezadel', 'female')
+on conflict (id) do nothing;
+
+-- Male hostels (6)
+insert into hostels (id, name, gender) values
+  ('edc-boys', 'EDC Boys', 'male'),
+  ('emerald', 'Emerald', 'male'),
+  ('amethyst', 'Amethyst', 'male'),
+  ('faith', 'Faith', 'male'),
+  ('pod', 'Pod', 'male'),
+  ('cooperative-kings', 'Cooperative Kings', 'male')
+on conflict (id) do nothing;

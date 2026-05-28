@@ -1,0 +1,11 @@
+-- ═══════════════════════════════════════════════════════════════
+-- MIGRATION 12 — TWO-STAGE MATCH SUPPORT
+-- Adds roommate_confirmed flag for the 2nd-stage commitment
+--
+-- Flow:
+--   Stage 1: status='accepted' + mutual_match=true → unlocks chat
+--   Stage 2: roommate_confirmed=true → triggers room allocation
+-- ═══════════════════════════════════════════════════════════════
+
+alter table matches add column if not exists roommate_confirmed boolean default false;
+alter table matches add column if not exists confirmed_at        timestamptz;
