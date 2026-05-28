@@ -1,8 +1,7 @@
 # Hostella — Smart Roommate Matching for Pan-Atlantic University
-
 > A web-based intelligent roommate matching system using **TOPSIS Multi-Criteria Decision Making** combined with **K-Means clustering** to pair compatible students into PAU hostels.
 
-**Final Year Project** by Teniola Tedlance · Information Science and Media Studies, Pan-Atlantic University
+**Final Year Project** by Teniola Tedlance · Computer Science, Pan-Atlantic University
 
 ---
 
@@ -17,6 +16,8 @@ Hostella replaces PAU's traditional first-come-first-served hostel allocation wi
 5. **Auto-allocates rooms** with smart fill logic for compatibility-rich shared rooms
 6. **Empowers admins** with override controls for institutional needs
 
+---
+
 ## 🏗️ Tech Stack
 
 | Layer | Technology |
@@ -26,6 +27,8 @@ Hostella replaces PAU's traditional first-come-first-served hostel allocation wi
 | Backend | Supabase (PostgreSQL + Auth + Realtime) |
 | Algorithms | TOPSIS MCDM + K-Means clustering + Jaccard similarity |
 | State | React Context + Supabase realtime subscriptions |
+
+---
 
 ## 📚 Documentation Index
 
@@ -38,6 +41,8 @@ Hostella replaces PAU's traditional first-come-first-served hostel allocation wi
 | [DESIGN_DECISIONS.md](./DESIGN_DECISIONS.md) | Trade-off analysis for major architectural choices |
 | [SETUP.md](./SETUP.md) | Local development setup and SQL migration order |
 | [DEFENSE_GUIDE.md](./DEFENSE_GUIDE.md) | Sample defense questions and rehearsed answers |
+
+---
 
 ## 🌟 Key Features
 
@@ -52,12 +57,16 @@ Hostella replaces PAU's traditional first-come-first-served hostel allocation wi
 - **Gender-aware theming** — pink theme for girls, blue for boys
 - **Admin override system** — force-confirm, reset, reassign rooms
 
+---
+
 ## 🎓 Academic Foundations
 
 - **TOPSIS** — Hwang & Yoon (1981). *Multiple Attribute Decision Making: Methods and Applications.*
 - **K-Means** — MacQueen (1967). *Some Methods for Classification and Analysis of Multivariate Observations.*
 - **Big Five personality model** — McCrae & Costa (1987).
 - **Jaccard similarity** — for hostel preference overlap calculation.
+
+---
 
 ## 🏆 Why This Project Stands Out
 
@@ -68,19 +77,55 @@ Hostella replaces PAU's traditional first-come-first-served hostel allocation wi
 | No conflict prevention | "Date before you marry" design |
 | Random room placement | Smart fill with group compatibility |
 | Basic admin tools | 5-stage status badges + overrides |
-| English-language tags | 4 named archetypes (Studious Quiet, Social Active, Chill Easygoing, Night Owl) |
+| Simple tags | 4 named archetypes (Studious Quiet, Social Active, Chill Easygoing, Night Owl) |
 
 ---
 
-## 🧪 Live Demo Account
+## 🧪 Live Demo
 
-```
-Admin: admin@miaoda.com
-password : teni1234 
-```
+**URL:**  https://hostella-final.vercel.app
 
-Sign in to view 1,700+ seeded students across all 13 PAU hostels.
+
+**Supervisor admin account:**
+- Email: supervisor@pau.edu.ng
+- Password: TENI12345 
+
+**Student account:**
+- Register with any @pau.edu.ng email
+- Complete the 4-step onboarding to generate matches
 
 ---
 
+## 🚀 Local Setup
 
+1. Clone the repository
+2. Run `npm install`
+3. Create `.env.local` with your Supabase URL and anon key
+4. Run SQL migrations in order from the `/sql` folder
+5. Run `npm run dev`
+
+See [SETUP.md](./SETUP.md) for full instructions.
+
+---
+
+## 📁 Project Structure
+
+```
+hostella-final/
+├── src/
+│   ├── pages/          # React page components
+│   ├── components/     # Reusable UI components
+│   ├── contexts/       # AuthContext, ThemeContext
+│   ├── lib/            # Topsis.ts, Clustering.ts
+│   └── db/             # Supabase client
+├── sql/                # Database migration files
+├── public/             # Static assets
+└── README.md
+```
+
+---
+
+## 📄 License
+
+Final Year Project — Pan-Atlantic University, 2026.
+Not licensed for commercial use.

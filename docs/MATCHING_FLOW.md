@@ -204,9 +204,5 @@ UPDATE room_inventory SET occupied = occupied + 2 WHERE room_id = 'A-101';
 
 ---
 
-## 🎓 Defense talking points
 
-**"How does the matching actually work?"**
-
-> Hostella uses TOPSIS — Technique for Order of Preference by Similarity to Ideal Solution — a Multi-Criteria Decision Making algorithm. For each student pair, it builds a 5-dimensional personality vector from Big Five-derived traits, applies admin-configurable weights, computes Euclidean distances to ideal and anti-ideal solutions, and produces a closeness coefficient that becomes the compatibility percentage. The system uses a **two-stage commitment model**: Stage 1 unlocks messaging so students can verify compatibility through conversation, while Stage 2 confirms the roommate relationship and triggers automatic room allocation. This "date before you marry" design reduces post-allocation conflicts that plague traditional university housing systems.
 

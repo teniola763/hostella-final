@@ -1,0 +1,155 @@
+# Hostella — Smart Fill Room Allocation
+
+## 🎯 Overview
+
+When two students mutually confirm as roommates (Stage 2), Hostella automatically allocates a room using a **smart fill algorithm** that considers both fill efficiency and group personality compatibility.
+
+The allocation is triggered by a PostgreSQL `AFTER UPDATE` trigger on the `matches` table — no frontend action required.
+
+---
+
+## 🏠 Room Types Supported
+
+| Type | Capacity | Notes |
+|---|---|---|
+| 1-man | 1 | Single occupancy — excluded from pair allocation |
+| 2-man | 2 | Ideal for confirmed pairs |
+| 3-man | 3 | Good if 1 existing occupant |
+| 4-man | 4 | Good if 2 existing occupants |
+| 5-man | 5 | Acceptable fallback |
+| 8-man | 8 | Bunk cluster — Cooperative Queens only |
+
+**1-man rooms are always excluded** from pair allocation. They are reserved for single students who did not find a roommate and require manual admin assignment.
+
+---
+
+## 📊 Fill Priority Order
+
+The algorithm ranks candidate rooms by fill efficiency first:
+
+| Priority | Room State | Rationale |
+|---|---|---|
+| 1 | Empty 2-man | Perfect fit — pair fills the room completely |
+| 2 | 3-man with 1 occupant | Completes the room |
+| 3 | 4-man with 2 occupants | Completes the room |
+| 4 | Empty 3-man | Pair takes 2 of 3 beds |
+| 5 | 5-man with 3 occupants | Completes the room |
+| 6 | Empty 4-man | Pair takes 2 of 4 beds |
+| 7 | Empty 5-man | Pair takes 2 of 5 beds |
+| 8 | 8-man bunk room | Last resort — largest group |
+
+Rooms at the same priority level are then ranked by **group compatibility score** in descending order.
+
+---
+
+## 🧠 Group Compatibility Scoring
+
+For rooms that already have occupants, the algorithm computes how compatible the incoming pair would be with existing residents:
+
+```
+For each existing occupant in the candidate room:
+  score1 = TOPSIS(incoming_student_1, occupant)
+  score2 = TOPSIS(incoming_student_2, occupant)
+  avg_score = (score1 + score2) / 2
+
+group_compat = average of all avg_scores across all occupants
+```
+
+This ensures the pair is placed not just in any available room, but in the room where **all residents will be most compatible** with each other.
+
+Empty rooms return a neutral score of 50 — they are ranked purely by fill priority.
+
+---
+
+## 🔄 Allocation Flow
+
+```
+1. Both students set roommate_confirmed = true
+2. AFTER UPDATE trigger fires allocate_room_for_pair(user1_id, user2_id)
+3. Find shared hostel preference (intersection of both students' hostel lists)
+4. If no shared hostel → fallback to user1's first preference
+5. Query room_inventory for candidate rooms:
+   - hostel_id = shared_hostel
+   - available = true
+   - room_type != '1-man'
+   - (total_capacity - occupied) >= 2
+6. Rank by fill priority → then by group_compat score
+7. Select top-ranked room
+8. INSERT into allocations table
+9. UPDATE room_inventory SET occupied = occupied + 2
+10. Return hostel_id and room_id to frontend
+11. Frontend renders MatchedRingsBadge with room info
+12. Dashboard updates to show RoomLayout visualiser
+```
+
+---
+
+## 🏗️ Database Tables Involved
+
+### `room_inventory`
+| Column | Type | Description |
+|---|---|---|
+| id | UUID | Primary key |
+| hostel_id | TEXT | e.g. 'trinity', 'cooperative-queens' |
+| room_id | TEXT | e.g. 'A-101', 'Cluster-12-R2' |
+| room_type | ENUM | '1-man' through '8-man' |
+| total_capacity | INT | Maximum occupants |
+| occupied | INT | Current occupant count |
+| available | BOOLEAN | False if offline for maintenance |
+
+### `allocations`
+| Column | Type | Description |
+|---|---|---|
+| id | UUID | Primary key |
+| student1_id | UUID | FK → profiles |
+| student2_id | UUID | FK → profiles |
+| hostel_id | TEXT | Assigned hostel |
+| room_id | TEXT | Assigned room |
+| status | ENUM | 'allocated' |
+| allocated_at | TIMESTAMP | When allocation occurred |
+
+---
+
+## 🎨 Room Layout Visualiser
+
+Once allocated, the dashboard renders an interactive bed-by-bed layout via the `RoomLayout` component:
+
+- **Your bed** — highlighted in primary theme colour (pink/blue)
+- **Partner's bed** — contrasting outlined border
+- **Other occupied beds** — grey fill
+- **Empty beds** — dashed border
+
+For **8-man bunk rooms** (Cooperative Queens only), the layout renders a 2×2 grid of bunk pairs showing upper and lower berths.
+
+---
+
+## 👤 Admin Override
+
+Admins can intervene in the allocation process via the admin dashboard:
+
+| Action | Effect |
+|---|---|
+| Delete allocation | Returns room to available pool |
+| Reassign room | Moves pair to a different room |
+| Mark room offline | Removes from future allocation candidates |
+| Export CSV | Downloads all allocations for institutional records |
+
+---
+
+## 🏫 PAU Hostel Inventory
+
+| Hostel | Gender | Room Types | Total Beds |
+|---|---|---|---|
+| Trinity | Female | 1-man, 2-man, 4-man | 149 |
+| Pearl | Female | 1-man, 2-man | 126 |
+| Queen Mary | Female | 2-man, 4-man | 80 |
+| Cooperative Queens | Female | 2-man, 3-man, 4-man, 8-man | 346 |
+| Redwood | Female | 1-man, 2-man | 200 |
+| Cedar | Female | 1-man, 2-man, 3-man, 4-man | 179 |
+| Trezadel | Female | 1-man, 2-man, 3-man, 4-man | 88 |
+| EDC Boys | Male | 1-man, 2-man | 144 |
+| Emerald | Male | 1-man, 2-man, 3-man | 137 |
+| Amethyst | Male | 1-man, 2-man, 3-man | 133 |
+| Faith | Male | 1-man, 2-man, 3-man, 4-man, 5-man | 206 |
+| Pod | Male | 1-man, 2-man, 3-man, 4-man | 169 |
+| Cooperative Kings | Male | 1-man, 2-man, 3-man, 4-man, 5-man | 148 |
