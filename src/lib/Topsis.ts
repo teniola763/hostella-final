@@ -271,7 +271,7 @@ export async function generateMatchesForStudent(userId: string, weights = DEFAUL
     })
     .filter(Boolean)
     .sort((a: any, b: any) => b.score - a.score)
-    .slice(0, 20);  // top 20 matches
+    .slice(0, 30);  // top 30 matches
 
   // 4. Save top matches to the database
   const inserts = scored.map((m: any) => ({
